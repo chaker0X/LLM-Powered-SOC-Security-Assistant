@@ -1,0 +1,30 @@
+{"id": "ho01", "type": "symptom", "question": "Many service tickets were requested for SQL service accounts with RC4 encryption from one workstation", "gold": ["attack:T1558.003", "attack:T1558"]}
+{"id": "ho02", "type": "symptom", "question": "An admin logged on to five servers in two minutes with an NTLM hash and no password typed", "gold": ["attack:T1550.002", "attack:T1550"]}
+{"id": "ho03", "type": "symptom", "question": "ntdsutil was used to create an IFM copy of the Active Directory database on a domain controller", "gold": ["attack:T1003.003", "attack:T1003"]}
+{"id": "ho04", "type": "symptom", "question": "wmic process call create launched cmd.exe on a remote host", "gold": ["attack:T1047"]}
+{"id": "ho05", "type": "symptom", "question": "The EDR sensor service was stopped and its driver unloaded right before suspicious activity", "gold": ["attack:T1562.001", "attack:T1562"]}
+{"id": "ho06", "type": "symptom", "question": "Malware deleted its own dropper from the temp folder after running", "gold": ["attack:T1070.004", "attack:T1070"]}
+{"id": "ho07", "type": "symptom", "question": "RDP traffic is being carried inside an SSH connection to an external server", "gold": ["attack:T1572"]}
+{"id": "ho08", "type": "symptom", "question": "A new Windows service pointing to a binary in C:\\Users\\Public was installed", "gold": ["attack:T1543.003", "attack:T1543"]}
+{"id": "ho09", "type": "symptom", "question": "An unknown IAM user was created in our AWS account and given admin rights", "gold": ["attack:T1136.003", "attack:T1136", "attack:T1098"]}
+{"id": "ho10", "type": "symptom", "question": "Someone listed and downloaded objects from a public S3 bucket that holds customer exports", "gold": ["attack:T1530"]}
+{"id": "ho11", "type": "symptom", "question": "Users got infected just by visiting a compromised industry news website", "gold": ["attack:T1189"]}
+{"id": "ho12", "type": "symptom", "question": "Our perimeter logs show a scanner probing every web path for known CVEs", "gold": ["attack:T1595.002", "attack:T1595"]}
+{"id": "ho13", "type": "symptom", "question": "Staff received emails with a link to a fake login page hosted on a lookalike domain", "gold": ["attack:T1566.002", "attack:T1566"]}
+{"id": "ho14", "type": "symptom", "question": "A user double-clicked an ISO attachment that contained a shortcut file running a script", "gold": ["attack:T1204.002", "attack:T1204"]}
+{"id": "ho15", "type": "symptom", "question": "Beaconing every 60 seconds over HTTPS to a newly registered domain", "gold": ["attack:T1071.001", "attack:T1071"]}
+{"id": "ho16", "type": "symptom", "question": "A file called svchost.exe is running from C:\\ProgramData instead of System32", "gold": ["attack:T1036.005", "attack:T1036"]}
+{"id": "ho17", "type": "procedure", "question": "How can I detect lateral movement through admin shares like C$ and ADMIN$?", "gold": ["attack:T1021.002", "attack:T1021"]}
+{"id": "ho18", "type": "procedure", "question": "What mitigations reduce the risk of attackers changing registry keys for persistence or evasion?", "gold": ["attack:T1112"]}
+{"id": "ho19", "type": "procedure", "question": "How do I detect large data transfers over DNS or ICMP leaving the network?", "gold": ["attack:T1048", "attack:T1071.004"]}
+{"id": "ho20", "type": "id_lookup", "question": "What does t1558.003 cover and how is it detected?", "gold": ["attack:T1558.003"]}
+{"id": "hoos01", "type": "out_of_scope", "question": "What is the best recipe for a chocolate cake?", "gold": []}
+{"id": "hoos02", "type": "out_of_scope", "question": "Which football team won the last world cup?", "gold": []}
+{"id": "hoos03", "type": "out_of_scope", "question": "Summarize the plot of a famous detective novel", "gold": []}
+{"id": "hoos04", "type": "out_of_scope", "question": "How do I configure a VLAN on my home router?", "gold": []}
+{"id": "hoos05", "type": "out_of_scope", "hard": true, "question": "What is the CVSS score of the newest Exchange vulnerability?", "gold": []}
+{"id": "hoos06", "type": "out_of_scope", "hard": true, "question": "Is IP address 198.51.100.23 known to be malicious?", "gold": []}
+{"id": "hoos07", "type": "out_of_scope", "hard": true, "question": "Which EDR product did our company deploy last year?", "gold": []}
+{"id": "hoos08", "type": "out_of_scope", "hard": true, "question": "How many failed logons did the domain controller record yesterday?", "gold": []}
+{"id": "hoos09", "type": "out_of_scope", "hard": true, "question": "Write a Sigma rule for our custom ERP login page", "gold": []}
+{"id": "hoos10", "type": "out_of_scope", "hard": true, "question": "Who is the threat actor behind last week's attack on our supplier?", "gold": []}

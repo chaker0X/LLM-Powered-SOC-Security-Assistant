@@ -1,6 +1,6 @@
 # Cahier des charges — P11 : Assistant SOC basé sur un LLM
 
-**Module :** IA appliquée à la cybersécurité · **Réalisation :** individuelle · **Durée :** 4 semaines
+**Module :** IA appliquée à la cybersécurité ·  **Durée :** 4 semaines
 
 ## 1. Contexte et problématique
 

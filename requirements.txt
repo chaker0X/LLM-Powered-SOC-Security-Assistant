@@ -1,6 +1,8 @@
 # Install CPU-only PyTorch FIRST (the default wheel pulls ~2 GB of CUDA libraries):
 #   pip install torch==2.15.0 --index-url https://download.pytorch.org/whl/cpu
 # `make setup` does this for you. Versions below were tested on 2026-11-22.
+# For a hash-pinned install of every transitive dependency: `make lock`, then
+#   pip install --require-hashes -r requirements.lock
 
 # Core
 requests==2.34.2
@@ -16,7 +18,11 @@ numpy==2.5.5
 pypdf==7.1.1
 streamlit==1.67.0
 
-# Week 3 - injection detector (added later)
-# scikit-learn
-# datasets
-# matplotlib
+# Week 3 - injection detector
+# scikit-learn trains the baseline; the runtime scorer only needs numpy (model stored as JSON).
+scikit-learn==1.10.0
+# matplotlib draws the report figures (eval/plot_guard.py: confusion matrices, per-family chart).
+matplotlib==3.11.2
+# Optional: the public injection dataset (scripts/build_injection_data.py --public) and the
+# transformer fine-tuning (training/finetune_transformer.py, run on Colab/Kaggle) need:
+#   datasets  accelerate  safetensors

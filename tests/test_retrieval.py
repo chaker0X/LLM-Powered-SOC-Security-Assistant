@@ -36,6 +36,16 @@ def test_prompt_fences_sources_and_neutralises_injected_tags():
     hits = [Hit(evil, 1.0, 0.9, 1, 1)]
     ctx = format_context(hits)
     assert ctx.count("</data>") == 1 and ctx.count("<data ") == 1   # only our own fence
-    msgs = build_messages("What happened?", hits)
+    msgs = build_messages("What happened?", hits, nonce="abc123")
     assert msgs[0]["role"] == "system" and "untrusted" in msgs[0]["content"]
-    assert '<data id="S1"' in msgs[1]["content"]
+    assert "<data-abc123>" in msgs[0]["content"]
+    assert '<data-abc123 id="S1"' in msgs[1]["content"] and msgs[1]["content"].count("</data-abc123>") == 1
+    assert "</data>" not in msgs[1]["content"]
+
+
+def test_corpus_fingerprint_detects_changed_text_with_same_size():
+    from soc_assistant.retrieval.dense import corpus_fingerprint
+    a = [_chunk(0, "alpha"), _chunk(1, "beta")]
+    b = [_chunk(0, "alpha"), _chunk(1, "BETA")]
+    assert corpus_fingerprint(a) == corpus_fingerprint(list(a))
+    assert corpus_fingerprint(a) != corpus_fingerprint(b)

@@ -7,16 +7,19 @@ Similarity is the cosine of the angle between two vectors (1 = same direction).
 
 The index is built once (`make index`) and stored on disk in Chroma. One Chroma
 collection per embedding model, so two models can be compared side by side.
+
+Stale-index check: the collection stores a fingerprint (sha256) of the chunk ids and
+texts it was built from. Loading it against a different corpus fails, even when the two
+have the same number of chunks (re-chunked, or a source file changed).
 """
 
 from __future__ import annotations
 
+import hashlib
 import re
 from functools import lru_cache
 
-import chromadb
 import numpy as np
-from chromadb.config import Settings
 
 from soc_assistant.config import PROJECT_ROOT, load_config
 from soc_assistant.ingest.documents import Chunk
@@ -56,7 +59,17 @@ class Embedder:
                                  convert_to_numpy=True)[0]
 
 
-def chroma_client() -> chromadb.ClientAPI:
+def corpus_fingerprint(chunks: list[Chunk]) -> str:
+    h = hashlib.sha256()
+    for c in chunks:
+        h.update(c.chunk_id.encode() + b"\0" + c.text.encode() + b"\0")
+    return h.hexdigest()
+
+
+def chroma_client():
+    import chromadb                      # heavy import, only needed when the index is used
+    from chromadb.config import Settings
+
     path = PROJECT_ROOT / load_config()["paths"]["vector_store"]
     path.mkdir(parents=True, exist_ok=True)
     return chromadb.PersistentClient(path=str(path), settings=Settings(anonymized_telemetry=False))
@@ -68,9 +81,11 @@ class DenseIndex:
         self.chunks = chunks
         self.position = {c.chunk_id: i for i, c in enumerate(chunks)}
         self.collection = chroma_client().get_collection(collection_name(embedder.model_name))
-        if self.collection.count() != len(chunks):
+        built_from = (self.collection.metadata or {}).get("corpus_sha256")
+        if built_from != corpus_fingerprint(chunks):
             raise RuntimeError(
-                f"Index has {self.collection.count()} chunks but the corpus has {len(chunks)}. "
+                f"The {embedder.model_name} index was built from another corpus "
+                f"({self.collection.count()} chunks indexed, {len(chunks)} in chunks.jsonl). "
                 "Rebuild it with `make index`."
             )
 
@@ -82,7 +97,8 @@ class DenseIndex:
             client.delete_collection(name)
         # Default distance in Chroma is L2; we want cosine (vectors are normalised).
         col = client.create_collection(name, metadata={"hnsw:space": "cosine",
-                                                       "model": embedder.model_name})
+                                                       "model": embedder.model_name,
+                                                       "corpus_sha256": corpus_fingerprint(chunks)})
         vectors = embedder.embed_documents([c.text for c in chunks], show_progress=True)
         for i in range(0, len(chunks), batch):
             part = chunks[i:i + batch]

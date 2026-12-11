@@ -1,4 +1,7 @@
-"""Phase 0 check: is the LLM reachable, and how fast is it on this machine?
+"""Phase 0 check: is the LLM reachable, how fast is it, and is it the evaluated model?
+
+The digest check matters because an Ollama tag (qwen3:4b-...) can be re-pointed to other
+weights: every benchmark and evaluation number is only valid for one digest.
 
 Usage:  python scripts/smoke_llm.py
 """
@@ -39,6 +42,13 @@ def main() -> int:
     total = time.perf_counter() - start
     ttft = (first_token_at or time.perf_counter()) - start
     gen = max(total - ttft, 1e-9)
+    if client.provider == "ollama":
+        digest, expected = client.served_digest(), client.cfg["ollama"].get("expected_digest") or ""
+        print(f"\n\nmodel digest: {digest}")
+        if not expected:
+            print("config.yaml llm.ollama.expected_digest is empty: record the digest above there.")
+        elif digest != expected:
+            print(f"WARNING: digest differs from the evaluated one ({expected}). Re-run the evaluations.")
     print(f"\n\ntime to first token: {ttft:.1f}s | total: {total:.1f}s | ~{pieces / gen:.1f} tokens/s")
     return 0
 

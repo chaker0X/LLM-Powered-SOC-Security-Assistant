@@ -1,0 +1,6 @@
+# Store text with LF in the repository; Makefile recipes must keep LF on every OS.
+* text=auto
+Makefile text eol=lf
+*.sh text eol=lf
+*.png binary
+*.ipynb text eol=lf

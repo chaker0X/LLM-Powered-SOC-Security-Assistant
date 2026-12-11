@@ -1,4 +1,5 @@
 # Central configuration. Every tunable lives here so experiments are reproducible.
+# Security rationale for the guard/output/audit sections: docs/threat_model.md.
 
 llm:
   # Hybrid setup: "ollama" (local, DEFAULT, used for the demo) or "api" (optional,
@@ -8,14 +9,21 @@ llm:
   timeout_s: 180
 
   ollama:
-    base_url: http://localhost:11434
+    base_url: http://localhost:11434   # must be a loopback address (checked in llm/client.py)
     model: qwen3:4b-instruct-2507-q4_K_M   # no thinking mode, 2.5 GB; challenger: granite4.1:3b
+    # Digest of the exact weights that were benchmarked and evaluated. A tag can be re-pointed
+    # to new weights; `make smoke` compares this value with what Ollama serves. Fill it after
+    # `ollama pull` with the digest printed by `make smoke` (or `ollama list`, ID column).
+    expected_digest: ""
     num_ctx: 8192               # must match OLLAMA_CONTEXT_LENGTH (a different value forces a model reload)
 
   api:                          # OFF by default. Never send real SOC data to a cloud API.
     base_url: https://api.openai.com/v1   # any OpenAI-compatible endpoint
     model: gpt-4o-mini
     api_key_env: LLM_API_KEY    # read from environment / .env, never committed
+    # A typo in `provider` must not send alerts to the cloud: the api provider also needs
+    # this environment variable set to 1, as a second, deliberate opt-in.
+    opt_in_env: SOC_ALLOW_CLOUD
 
 embeddings:
   # English-only corpus and answers. Final choice is made by the hit@k / MRR eval (week 1).
@@ -46,11 +54,37 @@ retrieval:
     ibm-granite/granite-embedding-small-english-r2: 0.82
 
 guard:
-  enabled: false                # injection guard not built yet (week 3); nothing reads this yet
+  # Prompt-injection detector (week 3). Scores every free-text alert field, the chat
+  # question and the retrieved sources. See guard/detector.py.
+  enabled: true
+  backend: tfidf                # tfidf (baseline, JSON, CPU, ms) | transformer (fine-tuned, safetensors)
+  tfidf_path: training/artifacts/injection_tfidf.json
   model_path: training/artifacts/injection_clf
-  threshold: 0.5
+  # Score above which text is treated as an injection. Chosen on the validation split for
+  # a 1% false-positive rate: `make guard-train` prints the value and writes it to
+  # training/artifacts/injection_tfidf.json ("threshold"); this value only overrides it when set.
+  threshold: null
+  min_chars: 12                 # shorter strings (ids, ports, IPs) are not scored
+  scan_question: true           # refuse a chat question that looks like an injection
+  scan_sources: true            # drop retrieved chunks that look like an injection
+  escalate_on_detection: true   # an injection inside a log is itself an indicator: raise severity
+
+output:
+  # Model output is rendered as Markdown in the analyst's browser. Images are always removed
+  # (a browser fetches them on its own: data exfiltration). Links and bare URLs are kept only
+  # for these hosts; others are defanged (hxxps://evil[.]example).
+  allowed_link_hosts: [attack.mitre.org, github.com]
+  # Groundedness (llm/grounding.py): a cited claim whose content words are mostly absent from
+  # the source it cites is reported as "check against the source" (a warning, never a block).
+  # 0.3 is a starting point: set it from hand-labelled claims (eval/alert_eval.py lists them).
+  min_support: 0.3
+
+audit:
+  enabled: true
+  path: data/logs/audit.jsonl   # local only, git-ignored
 
 paths:
   raw: data/raw
   processed: data/processed
   vector_store: data/processed/chroma
+  sources_lock: data/sources.lock.json

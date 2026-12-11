@@ -104,6 +104,21 @@ def main() -> None:
     if stale:
         lines += [f"**The saved evaluation predates the {len(hard_ids)} hard out-of-scope questions.** "
                   "Re-run `python eval/retrieval_eval.py`, then this script, to fill the last column.", ""]
+    held = data.get("heldout")
+    if held:
+        lines += ["## Held-out check (questions never used to pick the threshold)", "",
+                  "| Embedder | Threshold | In-scope answered | Easy out-of-scope refused | Hard out-of-scope refused |",
+                  "|---|---|---|---|---|"]
+        for model, t in chosen.items():
+            d = held["dense"].get(model)
+            if not d:
+                continue
+            easy, hard = split_easy_hard(d["out_of_scope"], d["out_of_scope_ids"], set(d["hard_ids"]))
+            answered = sum(s >= t for s in d["in_scope"]) / len(d["in_scope"])
+            lines.append(f"| {model} | {t:.2f} | {answered:.0%} (n={len(d['in_scope'])}) | "
+                         f"{refused_share(t, easy)} | {refused_share(t, hard)} |")
+        lines += ["", "This row is the honest estimate for new questions: if it is far below the "
+                  "calibration rows, the threshold is over-fitted to the author's own questions.", ""]
     lines += ["Caveats: thresholds come from a small, author-written question set. The leave-one-out "
               "column is the better estimate for new questions. Technique-ID questions do not use this "
               "gate (exact-match shortcut in `rag.py`)."]

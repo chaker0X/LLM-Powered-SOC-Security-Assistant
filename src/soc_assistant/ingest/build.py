@@ -16,7 +16,7 @@ from soc_assistant.ingest.attack import parse_attack
 from soc_assistant.ingest.chunking import chunk_document
 from soc_assistant.ingest.documents import write_jsonl
 from soc_assistant.ingest.playbooks import parse_markdown_source, parse_pdf_source
-from soc_assistant.ingest.sources import load_sources
+from soc_assistant.ingest.sources import load_lock, load_sources, verify
 
 
 def processed_dir() -> Path:
@@ -24,8 +24,12 @@ def processed_dir() -> Path:
 
 
 def build_documents():
+    sources = load_sources()
+    problems = verify(sources, load_lock())
+    if problems:   # never parse files that differ from what was downloaded and evaluated
+        raise SystemExit("Raw data does not match data/sources.lock.json:\n  " + "\n  ".join(problems[:20]))
     docs = []
-    for src in load_sources():
+    for src in sources:
         if not src.raw_dir.exists():
             raise SystemExit(f"Missing {src.raw_dir}. Run `make data` first.")
         if src.kind == "attack_stix":

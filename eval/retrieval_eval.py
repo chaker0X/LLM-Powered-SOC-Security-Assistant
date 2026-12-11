@@ -14,6 +14,11 @@ cosine score, to calibrate the refusal threshold (week 2).
 
 Caveat for the report: the questions were written by the project author, which can bias
 results; they were phrased without copying document wording to limit this.
+
+Held-out set (eval/heldout_questions.jsonl): 20 in-scope + 10 out-of-scope questions written
+by a different author, never used to choose settings or the refusal threshold. They are
+scored with the two hybrid setups only and saved under "heldout", so that
+eval/calibrate_refusal.py can report how the chosen threshold behaves on questions it never saw.
 """
 
 from __future__ import annotations
@@ -31,6 +36,7 @@ sys.path.insert(0, str(ROOT / "src"))
 from soc_assistant.retrieval.hybrid import Retriever, load_chunks  # noqa: E402
 
 QUESTIONS = ROOT / "eval" / "retrieval_questions.jsonl"
+HELDOUT = ROOT / "eval" / "heldout_questions.jsonl"
 RESULTS = ROOT / "eval" / "results"
 BGE = "BAAI/bge-small-en-v1.5"
 GRANITE = "ibm-granite/granite-embedding-small-english-r2"
@@ -112,15 +118,30 @@ def main() -> None:
         calib[model] = {"in_scope": ins, "out_of_scope": out,
                         "out_of_scope_ids": [q["id"] for q in oos]}
 
+    heldout = None
+    if HELDOUT.exists():
+        hq = [json.loads(l) for l in HELDOUT.read_text(encoding="utf-8").splitlines() if l.strip()]
+        h_in, h_oos = [q for q in hq if q["gold"]], [q for q in hq if not q["gold"]]
+        heldout = {"n_in_scope": len(h_in), "n_out_of_scope": len(h_oos),
+                   "configs": {label: evaluate(retrievers[model], mode, h_in)["overall"]
+                               for label, mode, model in CONFIGS if mode == "hybrid"},
+                   "dense": {m: {"in_scope": top_dense_scores(r, h_in), "out_of_scope": top_dense_scores(r, h_oos),
+                                 "out_of_scope_ids": [q["id"] for q in h_oos],
+                                 "hard_ids": [q["id"] for q in h_oos if q.get("hard")]}
+                             for m, r in retrievers.items()}}
+        for label, o in heldout["configs"].items():
+            print(f"held-out {label:15s} hit@1 {o['hit@1']:.2f}  hit@4 {o['hit@4']:.2f}  MRR {o['mrr']:.3f}  "
+                  f"chunk_hit@4 {o['chunk_hit@4']:.2f}")
+
     RESULTS.mkdir(parents=True, exist_ok=True)
     (RESULTS / "retrieval_eval.json").write_text(json.dumps(
         {"n_in_scope": len(in_scope), "n_out_of_scope": len(oos), "configs": results,
-         "dense_score_calibration": calib}, indent=2))
-    write_markdown(results, calib, len(in_scope), len(oos), {q["id"]: q for q in questions})
+         "dense_score_calibration": calib, "heldout": heldout}, indent=2))
+    write_markdown(results, calib, len(in_scope), len(oos), {q["id"]: q for q in questions}, heldout)
     print(f"\nSaved {RESULTS / 'retrieval_eval.md'} and retrieval_eval.json")
 
 
-def write_markdown(results: dict, calib: dict, n_in: int, n_oos: int, qmap: dict) -> None:
+def write_markdown(results: dict, calib: dict, n_in: int, n_oos: int, qmap: dict, heldout: dict | None = None) -> None:
     lines = [
         "# Retrieval evaluation",
         "",
@@ -156,6 +177,12 @@ def write_markdown(results: dict, calib: dict, n_in: int, n_oos: int, qmap: dict
             lines.append(f"| {row['id']} | {qmap[row['id']]['question']} | {row['chunk_rank'] or '>30'} | "
                          f"{row['rank'] or '>10'} | "
                          f"{', '.join(row['top3'])} |")
+    if heldout:
+        lines += ["", f"## Held-out set ({heldout['n_in_scope']} in-scope, {heldout['n_out_of_scope']} out-of-scope, "
+                  "other author, never used for tuning)", "",
+                  "| Setup | chunk hit@4 | hit@1 | hit@4 | MRR |", "|---|---|---|---|---|"]
+        lines += [f"| {label} | {o['chunk_hit@4']:.2f} | {o['hit@1']:.2f} | {o['hit@4']:.2f} | {o['mrr']:.3f} |"
+                  for label, o in heldout["configs"].items()]
     (RESULTS / "retrieval_eval.md").write_text("\n".join(lines) + "\n")
 
 

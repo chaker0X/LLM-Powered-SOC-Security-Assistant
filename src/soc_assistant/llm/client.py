@@ -3,16 +3,24 @@
 - ``ollama`` (default): local model served by Ollama, so no data leaves the machine.
 - ``api``: any OpenAI-compatible endpoint. Optional and for development only.
 
+Two egress guards (docs/threat_model.md, boundary TB4):
+  - the Ollama URL must point at this machine (loopback), so a config edit cannot send
+    alerts to a remote Ollama server;
+  - the api provider runs only when the opt-in environment variable (SOC_ALLOW_CLOUD=1)
+    is set as well, so a typo in `provider` cannot send alerts to a cloud API.
+
 Both expose the same ``chat()`` generator that yields text pieces as they are
 produced, which lets the UI stream answers (important for speed on CPU).
 """
 
 from __future__ import annotations
 
+import ipaddress
 import json
 import os
 from collections.abc import Iterator
 from typing import Any
+from urllib.parse import urlparse
 
 import requests
 
@@ -21,16 +29,39 @@ from soc_assistant.config import load_config
 Message = dict[str, str]  # {"role": "system"|"user"|"assistant", "content": "..."}
 
 
+def is_loopback_url(url: str) -> bool:
+    host = (urlparse(url).hostname or "").lower()
+    if host == "localhost":
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
 class LLMClient:
     def __init__(self, cfg: dict[str, Any] | None = None) -> None:
         self.cfg = cfg or load_config()["llm"]
         self.provider = self.cfg["provider"]
         if self.provider not in {"ollama", "api"}:
             raise ValueError(f"Unknown LLM provider: {self.provider!r}")
+        if self.provider == "ollama" and not is_loopback_url(self.cfg["ollama"]["base_url"]):
+            raise ValueError(f"Ollama base_url {self.cfg['ollama']['base_url']!r} is not a loopback address: "
+                             "alerts would leave this machine.")
 
     @property
     def model(self) -> str:
         return self.cfg[self.provider]["model"]
+
+    def served_digest(self) -> str | None:
+        """Digest of the configured model as Ollama serves it now (None if not pulled)."""
+        c = self.cfg["ollama"]
+        r = requests.get(f"{c['base_url']}/api/tags", timeout=10)
+        r.raise_for_status()
+        for m in r.json().get("models", []):
+            if c["model"] in (m.get("name"), m.get("model")):
+                return m.get("digest")
+        return None
 
     def chat(self, messages: list[Message], stream: bool = True,
              schema: dict | None = None) -> Iterator[str]:
@@ -74,6 +105,10 @@ class LLMClient:
 
     def _chat_api(self, messages: list[Message], stream: bool, schema: dict | None) -> Iterator[str]:
         c = self.cfg["api"]
+        opt_in = c.get("opt_in_env", "SOC_ALLOW_CLOUD")
+        if os.environ.get(opt_in) != "1":
+            raise RuntimeError(f"provider 'api' sends prompts (alerts included) to {c['base_url']}. "
+                               f"Set {opt_in}=1 to confirm this is intended.")
         key = os.environ.get(c["api_key_env"])
         if not key:
             raise RuntimeError(f"Set the {c['api_key_env']} environment variable to use provider 'api'.")
