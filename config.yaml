@@ -1,0 +1,104 @@
+# Central configuration. Every tunable lives here so experiments are reproducible.
+
+llm:
+  provider: groq
+  temperature: 0.1
+  timeout_s: 60
+  max_retries: 0  # retry explicitly in the conversation
+  max_retry_wait_s: 30
+
+  groq:                         # Cloud: what is sent leaves the machine. Synthetic alerts and public docs only.
+    base_url: https://api.groq.com/openai/v1
+    model: openai/gpt-oss-120b
+    models: [openai/gpt-oss-120b]
+    # Used by the app when the main model is limited or down. Same key: Groq counts each model separately.
+    fallback_models: [openai/gpt-oss-20b]
+    switch_after_s: 8           # wait at most this long for the main model before switching
+    api_key_env: GROQ_API_KEY   # read from the environment or .env at request time, never stored here
+    timeout_s: 60
+    max_completion_tokens: 1500 # answer + hidden reasoning; counts against the 8K tokens/minute
+    # Token budget. Includes the relevant conversation context.
+    context_tokens: 2500        # retrieved sources are trimmed (lowest-ranked first) to fit this
+    max_prompt_tokens: 5000     # a larger prompt is refused before sending (estimate: 1 token ~ 3.5 chars)
+    daily_token_budget: 180000  # this app process stops before the 200K/day limit
+    daily_request_budget: 98    # free account, seen 2026-12-23: 100 requests/day per model (x-ratelimit-limit-requests)
+    pacing:                     # proactive rate limiting, below the real limits (10 req/min, 8K tokens/min)
+      enabled: true
+      requests_per_minute: 9
+      tokens_per_minute: 7000   # each request reserves prompt estimate + max_completion_tokens, corrected after
+      max_wait_s: 20            # the app waits at most this long; batch evaluations pass a longer wait
+    model_profiles:             # model-aware parameters (Groq docs: reasoning, structured outputs)
+      openai/gpt-oss-120b: {reasoning_effort: low, strict_json: true}    # low = faster, fewer tokens
+      openai/gpt-oss-20b: {reasoning_effort: low, strict_json: true}
+
+siem:
+  default: wazuh                # used when a question names no product: wazuh | sentinel
+
+embeddings:
+  # English reference corpus. Final choice is made by the hit@k / MRR eval (week 1).
+  model: BAAI/bge-small-en-v1.5   # baseline; candidate: ibm-granite/granite-embedding-small-english-r2
+  device: cpu
+  batch_size: 32
+  # Text added in front of QUERIES only (not documents), as each model card recommends.
+  query_prefix:
+    BAAI/bge-small-en-v1.5: "Represent this sentence for searching relevant passages: "
+    ibm-granite/granite-embedding-small-english-r2: ""
+
+chunking:
+  chunk_size: 800               # characters per chunk
+  chunk_overlap: 120
+
+retrieval:
+  # "baseline" = original Week 1-4 retrieval (unchanged, for reproducible comparisons);
+  # "improved" = Phase 2 pipeline below. Chosen from eval/results/phase2/comparison.md.
+  profile: improved
+  mode: hybrid                  # bm25 | dense | hybrid
+  top_k: 4                      # chunks sent to the LLM (few = faster on CPU)
+  candidates: 30                # how many results each retriever passes to the fusion step
+  rrf_k: 60                     # Reciprocal Rank Fusion constant (standard value)
+  # Refusal gate (hallucination control): refuse without calling the LLM when the best
+  # DENSE cosine score over the whole corpus is below this value. Fused RRF scores are not
+  # comparable across queries, so they are not used. One value per embedding model,
+  # because each model has its own score scale. Calibrated by eval/calibrate_refusal.py
+  # (answers 100% of in-scope questions; see eval/results/refusal_calibration.md).
+  min_score:
+    BAAI/bge-small-en-v1.5: 0.60
+    ibm-granite/granite-embedding-small-english-r2: 0.82
+  improved:                     # Phase 2 profile (used when profile: improved)
+    query_processing: true      # normalisation, technique IDs, SOC abbreviations (appended), intent
+    expand_abbreviations: true
+    alert_fields_extended: true # more behavioural ECS fields in the alert search query
+    alert_query_labels: true    # "process name: x" (true) or only "x" (false) in the alert query
+    weights: {bm25: 1.0, dense: 1.0}   # weighted RRF
+    rrf_k: 60
+    candidates: 40              # fused pool before de-duplication and selection
+    max_chunks_per_doc: 1       # one chunk per document in the context (dev: no redundancy, ctx hit 0.88 -> 0.92)
+    near_duplicate: 0.8         # drop passages whose token Jaccard with a kept one is >= this
+    source_aware: true
+    focus_sections: true        # send the section that was asked for (mitigation, detection, response)
+    source_boost:               # ranking-score multiplier (1 + boost) for the preferred source type
+      technique: 0.0            # ATT&CK preferred
+      symptom: 0.0
+      procedure: 0.3            # playbooks preferred (dev: hit@1 0.79 -> 0.81)
+      alert: 0.0
+    playbook_candidates: 10     # playbook-only search for alerts
+    playbook_min_cosine: 0.66   # a playbook not linked by its title's technique IDs needs this cosine (dev sweep)
+    rerank:
+      enabled: false
+      title_weight: 0.004
+      technique_weight: 0.004
+
+guard:
+  # Prompt-injection detector run before the LLM (week 3). Checks chat questions and every
+  # free-text field of an alert; flagged alert fields are removed before analysis.
+  enabled: true
+  model: minilm                 # minilm (fine-tuned transformer) | tfidf (baseline)
+  models:
+    minilm: training/artifacts/injection_minilm
+    tfidf: training/artifacts/injection_tfidf.joblib
+  threshold: 0.5                # P(injection) at or above this value is flagged
+
+paths:
+  raw: data/raw
+  processed: data/processed
+  vector_store: data/processed/chroma
