@@ -1,0 +1,19 @@
+version: '3.8'
+
+services:
+  soc-assistant:
+    build: .
+    container_name: soc-assistant
+    ports:
+      - "8501:8501"
+    environment:
+      - GROQ_API_KEY=${GROQ_API_KEY}
+    volumes:
+      - ./data:/app/data           # Persist indexed documents
+      - ./training/artifacts:/app/training/artifacts  # Persist trained models
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8501/_stcore/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
