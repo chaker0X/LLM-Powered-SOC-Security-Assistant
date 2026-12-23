@@ -1,0 +1,13 @@
+{
+ "runs": [
+  "2026-12-13T21:15:07+00:00"
+ ],
+ "model": "openai/gpt-oss-120b",
+ "profile": "improved",
+ "last_ratelimit": {
+  "x-ratelimit-remaining-requests": "964",
+  "x-ratelimit-remaining-tokens": "4406",
+  "x-ratelimit-reset-requests": "51m50.399s",
+  "x-ratelimit-reset-tokens": "26.955s"
+ }
+}

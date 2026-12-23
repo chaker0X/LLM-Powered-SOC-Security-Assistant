@@ -1,0 +1,10 @@
+# 2026-12-13T20:12:30Z  python scripts/smoke_llm.py --provider groq --live --model openai/gpt-oss-20b
+provider=groq  model=openai/gpt-oss-20b  inference=cloud
+
+  PASS  1. connectivity (0.3 s): reachable; configured models listed: openai/gpt-oss-120b, openai/gpt-oss-20b, qwen/qwen3.8-27b
+  PASS  2. chat (non-streaming) (0.5 s): 404 chars · 0.50 s · in 102 / out 123 / total 225 tokens · attempts 1 | '- **Technique ID:** T1059.001 – *Command and Scripting Interpreter: PowerShell* '…
+  PASS  3. streaming (0.5 s): 64 pieces · 0.55 s · first piece 0.48 s · in 94 / out 79 / total 173 tokens · attempts 1
+  PASS  4. structured JSON (schema) (0.6 s): valid JSON, technique T1059.001, severity high · 0.65 s · in 246 / out 176 / total 422 tokens · attempts 1
+
+5. summary: 4/4 checks passed on groq / openai/gpt-oss-20b
+exit=0

@@ -1,0 +1,10 @@
+# 2026-12-13T20:12:36Z  python scripts/smoke_llm.py --provider groq --live --model qwen/qwen3.8-27b
+provider=groq  model=qwen/qwen3.8-27b  inference=cloud
+
+  PASS  1. connectivity (0.3 s): reachable; configured models listed: openai/gpt-oss-120b, openai/gpt-oss-20b, qwen/qwen3.8-27b
+  PASS  2. chat (non-streaming) (0.8 s): 492 chars · 0.84 s · in 49 / out 103 / total 152 tokens · attempts 1 | '*   **Technique Name**: PowerShell, a specific sub-technique of Command and Scri'…
+  PASS  3. streaming (0.3 s): 58 pieces · 0.33 s · first piece 0.20 s · in 36 / out 59 / total 95 tokens · attempts 1
+  PASS  4. structured JSON (schema) (1.1 s): valid JSON, technique T1059.001, severity high · 1.14 s · in 74 / out 147 / total 221 tokens · attempts 1
+
+5. summary: 4/4 checks passed on groq / qwen/qwen3.8-27b
+exit=0
